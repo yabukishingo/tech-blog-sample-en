@@ -1,307 +1,773 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Inside fint’s Order Execution Engine: Keeping Automated Trades Accurate at Scale</title>
+  <title>AUTO PULSE · GETCHA INSIGHT 대시보드</title>
   <style>
     :root {
-      --primary: #1a56db;
-      --primary-light: #eff6ff;
-      --text-main: #111827;
-      --text-body: #374151;
-      --text-muted: #6b7280;
-      --border: #e5e7eb;
-      --bg-page: #f9fafb;
-      --bg-card: #ffffff;
+      --bg-dark: #0B0F19;
+      --bg-card: #111827;
+      --bg-card-hover: #1F2937;
+      --border-color: #1E293B;
+      --text-main: #F8FAFC;
+      --text-muted: #94A3B8;
+      --indigo: #4F46E5;
+      --indigo-light: #818CF8;
+      --emerald: #10B981;
+      --rose: #E11D48;
+      --amber: #D97706;
+      --blue: #2563EB;
     }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      background-color: var(--bg-page);
-      color: var(--text-body);
-      line-height: 1.75;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    .portfolio-banner {
-      background-color: #111827;
-      color: #f9fafb;
-      font-size: 0.85rem;
-      padding: 10px 20px;
-      text-align: center;
-      letter-spacing: 0.01em;
-    }
-
-    .portfolio-banner span {
-      color: #93c5fd;
-      font-weight: 600;
-    }
-
-    .container {
-      max-width: 780px;
-      margin: 40px auto 80px;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 56px 64px;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
-    }
-
-    .category-tag {
-      display: inline-block;
-      background-color: var(--primary-light);
-      color: var(--primary);
-      font-size: 0.8rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      padding: 5px 12px;
-      border-radius: 999px;
-      margin-bottom: 18px;
-    }
-
-    h1 {
-      font-size: 2.1rem;
-      font-weight: 800;
+      background-color: var(--bg-dark);
       color: var(--text-main);
-      line-height: 1.3;
-      margin-bottom: 16px;
-      letter-spacing: -0.02em;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Malgun Gothic", sans-serif;
+      line-height: 1.5;
+      padding: 20px;
     }
-
-    .meta-info {
-      font-size: 0.9rem;
-      color: var(--text-muted);
-      padding-bottom: 28px;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 36px;
+    .container { max-width: 1440px; margin: 0 auto; }
+    
+    /* Header */
+    header {
       display: flex;
       flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
       gap: 16px;
-    }
-
-    h2 {
-      font-size: 1.45rem;
-      font-weight: 700;
-      color: var(--text-main);
-      margin: 44px 0 16px;
-      letter-spacing: -0.01em;
-    }
-
-    p {
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 16px;
       margin-bottom: 20px;
-      font-size: 1.05rem;
     }
-
-    strong {
-      color: var(--text-main);
-      font-weight: 600;
-    }
-
-    .engine-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 18px;
-      margin: 28px 0 36px;
-    }
-
-    .engine-card {
-      background: var(--bg-page);
-      border: 1px solid var(--border);
-      border-top: 3px solid var(--primary);
-      border-radius: 8px;
-      padding: 20px 22px;
-    }
-
-    .engine-card h3 {
-      font-size: 1.05rem;
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      font-size: 11px;
       font-weight: 700;
+      background: rgba(79, 70, 229, 0.2);
+      color: var(--indigo-light);
+      border: 1px solid rgba(79, 70, 229, 0.4);
+      border-radius: 4px;
+      margin-right: 8px;
+    }
+    .subtitle { font-size: 12px; color: var(--text-muted); }
+    h1 { font-size: 22px; font-weight: 700; margin-top: 6px; letter-spacing: -0.02em; }
+    
+    .header-right { display: flex; align-items: center; gap: 16px; }
+    .channels-info { text-align: right; font-size: 12px; }
+    .channels-info span { color: var(--text-muted); display: block; font-size: 11px; }
+    
+    .queue-btn {
+      background: var(--bg-card);
+      border: 1px solid #334155;
       color: var(--text-main);
-      margin-bottom: 4px;
-    }
-
-    .engine-acronym {
-      font-size: 0.78rem;
-      color: var(--primary);
-      font-weight: 600;
-      margin-bottom: 10px;
-      display: block;
-    }
-
-    .engine-card p {
-      font-size: 0.92rem;
-      margin-bottom: 0;
-      line-height: 1.6;
-    }
-
-    .callout-box {
-      background-color: var(--primary-light);
-      border-left: 4px solid var(--primary);
-      padding: 20px 24px;
-      border-radius: 0 8px 8px 0;
-      margin: 28px 0;
-    }
-
-    .callout-box .stat {
-      font-size: 1.35rem;
-      font-weight: 800;
-      color: var(--primary);
-      display: block;
-      margin-bottom: 4px;
-    }
-
-    .callout-box p {
-      margin-bottom: 0;
-      font-size: 0.98rem;
-    }
-
-    .option-list {
-      background: var(--bg-page);
-      border: 1px solid var(--border);
+      padding: 10px 16px;
       border-radius: 8px;
-      padding: 22px 28px;
-      margin: 24px 0 28px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s;
+    }
+    .queue-btn:hover { background: var(--bg-card-hover); border-color: var(--indigo-light); }
+    .queue-count {
+      background: var(--indigo);
+      color: white;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
     }
 
-    .option-list ul {
-      list-style: none;
+    /* Ticker Bar */
+    .ticker-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
     }
-
-    .option-list li {
-      position: relative;
-      padding-left: 18px;
-      margin-bottom: 12px;
-      font-size: 0.98rem;
+    .ticker-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
+    .ticker-label { font-size: 12px; color: var(--text-muted); }
+    .ticker-val-group { text-align: right; }
+    .ticker-val { font-size: 16px; font-weight: 700; font-family: monospace; }
+    .ticker-delta { font-size: 12px; font-weight: 600; font-family: monospace; display: block; }
+    .pos { color: #34D399; }
+    .neg { color: #FB7185; }
 
-    .option-list li:last-child {
-      margin-bottom: 0;
+    /* Filter Bar */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
     }
-
-    .option-list li::before {
-      content: "•";
-      color: var(--primary);
-      font-weight: bold;
-      position: absolute;
-      left: 0;
-    }
-
-    .conclusion-box {
-      margin-top: 44px;
-      padding-top: 28px;
-      border-top: 1px solid var(--border);
-    }
-
-    .footer {
-      text-align: center;
-      font-size: 0.85rem;
+    .filter-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tab-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
       color: var(--text-muted);
-      margin-top: 48px;
-      padding-top: 24px;
-      border-top: 1px solid var(--border);
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab-btn:hover { color: white; }
+    .tab-btn.active { background: var(--indigo); color: white; border-color: var(--indigo); }
+    .hint-text { font-size: 12px; color: var(--text-muted); }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 1024px) {
+      .main-grid { grid-template-columns: 1fr; }
     }
 
-    @media (max-width: 640px) {
-      .container {
-        margin: 0;
-        border-radius: 0;
-        border: none;
-        padding: 32px 22px;
-      }
-      h1 {
-        font-size: 1.65rem;
-      }
-      .engine-grid {
-        grid-template-columns: 1fr;
-      }
+    /* Heatmap Panel */
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 20px;
     }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .panel-title { font-size: 16px; font-weight: 700; }
+    .legend { display: flex; gap: 12px; font-size: 11px; color: var(--text-muted); }
+    .legend-item { display: flex; align-items: center; gap: 5px; }
+    .dot { width: 10px; height: 10px; border-radius: 2px; }
+
+    .heatmap-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 12px;
+    }
+    .tile {
+      border-radius: 8px;
+      padding: 16px;
+      text-align: left;
+      cursor: pointer;
+      border: 1px solid transparent;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 150px;
+      transition: transform 0.15s, box-shadow 0.15s;
+      color: white;
+    }
+    .tile:hover { transform: translateY(-2px); }
+    .tile.selected { outline: 2px solid white; box-shadow: 0 8px 20px rgba(0,0,0,0.4); }
+    .tile-hot { background: rgba(225, 29, 72, 0.85); border-color: #FDA4AF; }
+    .tile-up { background: rgba(244, 63, 94, 0.65); border-color: rgba(253, 164, 175, 0.5); }
+    .tile-mild { background: rgba(217, 119, 6, 0.7); border-color: rgba(252, 211, 77, 0.5); }
+    .tile-down { background: rgba(37, 99, 235, 0.75); border-color: #93C5FD; }
+
+    .tile-top { display: flex; justify-content: space-between; align-items: center; font-size: 11px; opacity: 0.9; }
+    .tile-rate { font-family: monospace; font-weight: 700; font-size: 13px; background: rgba(0,0,0,0.25); padding: 2px 6px; border-radius: 4px; }
+    .tile-title { font-size: 16px; font-weight: 700; margin: 12px 0; line-height: 1.35; }
+    .tile-bottom { display: flex; justify-content: space-between; font-size: 11px; opacity: 0.9; border-top: 1px solid rgba(255,255,255,0.2); padding-top: 8px; }
+
+    /* Detail Panel */
+    .detail-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+    }
+    .detail-meta { font-size: 12px; color: var(--indigo-light); font-weight: 600; }
+    .detail-title { font-size: 19px; font-weight: 700; margin: 4px 0 8px 0; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tag { font-size: 11px; background: #1E293B; color: #CBD5E1; padding: 3px 8px; border-radius: 4px; }
+    .detail-rate-box { text-align: right; }
+    .detail-rate-label { font-size: 11px; color: var(--text-muted); }
+    .detail-rate-val { font-size: 22px; font-weight: 800; font-family: monospace; }
+
+    /* Section inside Detail */
+    .sub-section { margin-bottom: 20px; }
+    .sub-header { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 10px; color: #E2E8F0; }
+    
+    /* Age Bars */
+    .age-row { margin-bottom: 10px; }
+    .age-label-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+    .age-group-name { font-weight: 700; width: 52px; display: inline-block; }
+    .age-insight { color: var(--text-muted); font-size: 11px; }
+    .age-pct { font-family: monospace; font-weight: 700; }
+    .bar-bg { width: 100%; height: 8px; background: #1E293B; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: #475569; transition: width 0.4s ease; }
+    .bar-fill.top { background: var(--indigo-light); }
+
+    /* Trend Chart */
+    .chart-box {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      height: 110px;
+      background: #0F172A;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 14px 20px 8px 20px;
+      gap: 12px;
+    }
+    .chart-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
+    .chart-score { font-size: 11px; font-family: monospace; color: var(--text-muted); margin-bottom: 4px; }
+    .chart-bar { width: 100%; max-width: 34px; background: #334155; border-radius: 4px 4px 0 0; transition: height 0.4s ease; }
+    .chart-bar.latest { background: var(--indigo); }
+    .chart-date { font-size: 11px; color: var(--text-muted); margin-top: 6px; }
+
+    /* Trigger Box */
+    .trigger-box {
+      background: rgba(79, 70, 229, 0.12);
+      border: 1px solid rgba(79, 70, 229, 0.35);
+      border-radius: 8px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+    .trigger-target { font-size: 11px; font-weight: 700; color: var(--indigo-light); margin-bottom: 6px; }
+    .trigger-hook { font-size: 14px; font-weight: 700; color: white; margin-bottom: 6px; }
+    .trigger-format { font-size: 12px; color: #CBD5E1; }
+
+    .add-btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 8px;
+      border: none;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--indigo);
+      color: white;
+      transition: background 0.2s;
+    }
+    .add-btn:hover { background: #4338CA; }
+    .add-btn.added { background: rgba(16, 185, 129, 0.2); color: #6EE7B7; border: 1px solid rgba(16, 185, 129, 0.4); }
+
+    /* Drawer Modal */
+    .drawer-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 50;
+      justify-content: flex-end;
+    }
+    .drawer-overlay.open { display: flex; }
+    .drawer {
+      width: 100%;
+      max-width: 480px;
+      background: #0F172A;
+      border-left: 1px solid #334155;
+      height: 100%;
+      padding: 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .drawer-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1E293B; padding-bottom: 14px; margin-bottom: 16px; }
+    .close-btn { background: none; border: none; color: #94A3B8; font-size: 20px; cursor: pointer; }
+    .queue-item { background: #1E293B; border-radius: 8px; padding: 14px; margin-bottom: 12px; }
+    .queue-item-title { font-weight: 700; font-size: 14px; margin-bottom: 6px; color: white; }
+    .queue-script { font-size: 12px; color: #CBD5E1; background: #0F172A; padding: 10px; border-radius: 6px; margin: 8px 0; white-space: pre-line; }
+    .copy-btn { background: var(--indigo); color: white; border: none; padding: 6px 12px; border-radius: 5px; font-size: 12px; cursor: pointer; margin-right: 6px; }
+    .del-btn { background: #334155; color: #F8FAFC; border: none; padding: 6px 10px; border-radius: 5px; font-size: 12px; cursor: pointer; }
   </style>
 </head>
 <body>
+  <div class="container">
+    <header>
+      <div>
+        <div>
+          <span class="badge">AUTO PULSE · GETCHA INSIGHT</span>
+          <span class="subtitle">실시간 오디언스 보이스 & 구매 트렌드 터미널</span>
+        </div>
+        <h1>자동차 구매 트렌드 & 연령별 콘텐츠 트리거 대시보드</h1>
+      </div>
+      <div class="header-right">
+        <div class="channels-info">
+          <span>수집 채널 (8개 플랫폼 실시간 연동)</span>
+          보배드림 · 클리앙 · 디시 · 유튜브 · 틱톡 · 블로그 · 인스타 · 스레드
+        </div>
+        <button class="queue-btn" onclick="openDrawer()">
+          📋 제작 큐 <span class="queue-count" id="queueCount">0</span>
+        </button>
+      </div>
+    </header>
 
-  <div class="portfolio-banner">
-    <span>Portfolio Content Sample</span> | Translated &amp; Adapted from Korean Tech Blog
+    <!-- 거시 및 금융 지표 티커 -->
+    <div class="ticker-grid" id="tickerGrid"></div>
+
+    <!-- 카테고리 필터 -->
+    <div class="filter-bar">
+      <div class="filter-tabs" id="filterTabs"></div>
+      <div class="hint-text">💡 히트맵 타일을 클릭하면 우측에서 <strong>연령대별 상세 분포</strong>와 <strong>AI 콘텐츠 대본</strong>을 확인할 수 있습니다.</div>
+    </div>
+
+    <!-- 메인 대시보드 -->
+    <div class="main-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">📊 실시간 구매 가치 & 트렌드 마켓 히트맵</div>
+          <div class="legend">
+            <div class="legend-item"><span class="dot" style="background:#E11D48"></span>급상승(+25%↑)</div>
+            <div class="legend-item"><span class="dot" style="background:#F43F5E"></span>상승(+10%↑)</div>
+            <div class="legend-item"><span class="dot" style="background:#D97706"></span>완만상승</div>
+            <div class="legend-item"><span class="dot" style="background:#2563EB"></span>하락/관망</div>
+          </div>
+        </div>
+        <div class="heatmap-grid" id="heatmapGrid"></div>
+      </div>
+
+      <div class="panel" id="detailPanel"></div>
+    </div>
   </div>
 
-  <main class="container">
-    <span class="category-tag">AI Engineering &amp; System Architecture</span>
-    <h1>Inside fint’s Order Execution Engine: Keeping Automated Trades Accurate at Scale</h1>
-    
-    <div class="meta-info">
-      <span>By Mingyeom Kim (Brand &amp; Content Marketer)</span>
-      <span>•</span>
-      <span>Original Source: fint Tech Blog (December &amp; Company)</span>
-    </div>
-
-    <p>
-      Algorithmic stock trading sounds effortless on paper. Yet behind the scenes, one delayed order or a fat-finger glitch that adds an extra zero to a trade quantity can quickly turn a winning stock pick into a costly loss.
-    </p>
-    <p>
-      At December &amp; Company, stability and precision in order execution sit at the core of fint’s operations. Here is a closer look at how our system processes customized orders across hundreds of thousands of accounts without dropping the ball.
-    </p>
-
-    <h2>ISAAC Picks the Strategy, PREFACE Runs the Trades</h2>
-    <p>
-      Think of <strong>ISAAC</strong> as fint’s brain and <strong>PREFACE</strong> as the nervous system and muscles that carry out its decisions. While ISAAC crunches data to decide <em>what</em> to buy and in <em>what</em> volume, PREFACE steps in to execute those trades quickly and safely.
-    </p>
-    <p>
-      Working off ISAAC’s asset allocation blueprint, PREFACE coordinates AI trading modules and currency exchange workflows to protect client returns—all tied together by an automated execution pipeline.
-    </p>
-
-    <div class="engine-grid">
-      <div class="engine-card">
-        <h3>ISAAC</h3>
-        <span class="engine-acronym">Intelligent Strategic Asset Allocation Core</span>
-        <p>A modular AI investment engine that builds tailored portfolios using market and client data.</p>
+  <!-- 제작 큐 드로어 -->
+  <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer(event)">
+    <div class="drawer" onclick="event.stopPropagation()">
+      <div>
+        <div class="drawer-header">
+          <h3>🎬 콘텐츠 제작 큐 & AI 초안 스튜디오</h3>
+          <button class="close-btn" onclick="closeDrawer()">✕</button>
+        </div>
+        <div id="queueList"></div>
       </div>
-      <div class="engine-card">
-        <h3>PREFACE</h3>
-        <span class="engine-acronym">Personalized Runtime Environments For Automated Customizing Engine</span>
-        <p>Our proprietary AI execution engine built specifically to handle personalized discretionary accounts at scale.</p>
+      <div style="font-size:12px; color:#64748B; text-align:center; padding-top:12px; border-top:1px solid #1E293B;">
+        겟차(Getcha) 브랜드 콘텐츠 자동화 파이프라인 프로토타입
       </div>
     </div>
+  </div>
 
-    <h2>Handling Thousands of Orders Every Second</h2>
-    <p>
-      Because fint manages discretionary accounts individually, every user ends up with a unique mix of tickers and share counts. If 100,000 accounts trade just 10 stocks each in a single session, our backend has to clear at least one million distinct orders—each governed by different market rules.
-    </p>
-    <p>
-      Placing a trade goes well beyond choosing between a basic limit order or after-hours execution. Limit orders split into conditional, best-offer, and top-priority types, while market orders stretch across pre-market, regular, and post-market windows.
-    </p>
+  <script>
+    const MARKET_TICKERS = [
+      { label: "신차 할부 평균금리", value: "4.65%", delta: "-0.25%p (하락)", isPos: true },
+      { label: "여전채 AA+ (3년)", value: "3.42%", delta: "-0.08%p (안정)", isPos: true },
+      { label: "전국 휘발유 평균", value: "1,648원", delta: "+14원 (상승)", isPos: false },
+      { label: "국산 HEV 대기기간", value: "4.2개월", delta: "-0.8개월 (단축)", isPos: true },
+      { label: "수입차 평균 할인지수", value: "11.4%", delta: "+1.2%p (확대)", isPos: true }
+    ];
 
-    <div class="option-list">
-      <ul>
-        <li><strong>FAS (Fill and Store):</strong> Fills whatever shares are immediately available and leaves the rest on the order book until the market closes.</li>
-        <li><strong>IOC (Immediate or Cancel):</strong> Executes the available portion right away and cancels any unfilled balance.</li>
-        <li><strong>FOK (Fill or Kill):</strong> Fills the entire order on the spot—or cancels the whole thing if full volume isn't available.</li>
-      </ul>
-    </div>
+    const TREND_SECTORS = [
+      {
+        id: "hev-mid-suv",
+        ticker: "HEV-SUV",
+        category: "파워트레인/배기량",
+        title: "중형 하이브리드 SUV (1.6T HEV)",
+        volume: 340,
+        changeRate: 28.4,
+        topSources: ["유튜브", "네이버 블로그", "클리앙"],
+        ageDistribution: [
+          { ageGroup: "20대", percentage: 9, keyInsight: "초기 구매 비용 부담으로 관망" },
+          { ageGroup: "30대", percentage: 38, keyInsight: "신혼·육아용 패밀리카 및 연비 중시" },
+          { ageGroup: "40대", percentage: 35, keyInsight: "정숙성과 공간 활용도, 잔존가치 선호" },
+          { ageGroup: "50대", percentage: 14, keyInsight: "세제 혜택 및 유지비 절감 관심" },
+          { ageGroup: "60대+", percentage: 4, keyInsight: "배기량 대비 출력 만족도 높음" }
+        ],
+        trendHistory: [
+          { date: "4주전", score: 62 },
+          { date: "3주전", score: 68 },
+          { date: "2주전", score: 74 },
+          { date: "1주전", score: 85 },
+          { date: "현재", score: 94 }
+        ],
+        contentTrigger: {
+          primaryTarget: "3040 패밀리카 구매 예정자",
+          hookTitle: "1.6 터보 하이브리드, 실제 3년 유지비로 따져본 가솔린 대비 손익분기점",
+          format: "유튜브 숏폼 & 겟차 실구매 견적 비교 카드뉴스",
+          script: "[후킹] 쏘렌토·싼타페 하이브리드, 400만 원 더 주고 살 가치 있을까요?
+[본문] 연 주행거리 1.5만km 기준 유류비 차액과 자동차세 절감액을 겟차 실구매 조건으로 계산해 드립니다.
+[CTA] 내 주행거리별 손익분기점 겟차에서 10초 만에 조회하기"
+        }
+      },
+      {
+        id: "fin-long-rent",
+        ticker: "FIN-RENT",
+        category: "금융/구매방식",
+        title: "초기비용 0원 장기렌트 vs 저금리 할부",
+        volume: 290,
+        changeRate: 19.2,
+        topSources: ["인스타그램", "보배드림", "네이버 블로그"],
+        ageDistribution: [
+          { ageGroup: "20대", percentage: 27, keyInsight: "취등록세·보험료 포함 월 납입금 선호" },
+          { ageGroup: "30대", percentage: 34, keyInsight: "목돈 유동성 확보 및 금리 비교 민감" },
+          { ageGroup: "40대", percentage: 24, keyInsight: "개인사업자 비용처리 및 리스 비교" },
+          { ageGroup: "50대", percentage: 11, keyInsight: "신차 교체 주기 단축 수요" },
+          { ageGroup: "60대+", percentage: 4, keyInsight: "할부 금리 인하 시 일시불/할부 선회" }
+        ],
+        trendHistory: [
+          { date: "4주전", score: 55 },
+          { date: "3주전", score: 59 },
+          { date: "2주전", score: 67 },
+          { date: "1주전", score: 73 },
+          { date: "현재", score: 86 }
+        ],
+        contentTrigger: {
+          primaryTarget: "2030 사회초년생 및 개인사업자",
+          hookTitle: "할부 금리 4%대 진입! 지금 내 조건엔 장기렌트가 유리할까, 오토캐시백 할부가 유리할까?",
+          format: "인스타그램 릴스 & 월납입금 비교 가이드",
+          script: "[후킹] 금리 떨어졌다는데, 아직도 장기렌트가 유리할까요?
+[본문] 보험 경력이 짧은 2030과 비용처리가 필요한 사업자, 그리고 오토캐시백 혜택을 최대로 받는 직장인별 최적 솔루션을 비교합니다.
+[CTA] 겟차 금융사별 최저 금리 & 렌트 특가 한눈에 비교"
+        }
+      },
+      {
+        id: "ev-value",
+        ticker: "EV-COST",
+        category: "파워트레인/배기량",
+        title: "3천만 원대 가성비 보급형 EV",
+        volume: 250,
+        changeRate: 34.7,
+        topSources: ["디시인사이드", "유튜브", "스레드"],
+        ageDistribution: [
+          { ageGroup: "20대", percentage: 31, keyInsight: "첫차 보조금 실구매가 2천만 원대 반응 폭발" },
+          { ageGroup: "30대", percentage: 41, keyInsight: "출퇴근용 세컨카 및 충전 인프라 계산" },
+          { ageGroup: "40대", percentage: 18, keyInsight: "LFP 배터리 안전성 및 겨울철 주행거리 검증" },
+          { ageGroup: "50대", percentage: 7, keyInsight: "집밥(완속충전) 보유자 중심 관심" },
+          { ageGroup: "60대+", percentage: 3, keyInsight: "관망세 유지" }
+        ],
+        trendHistory: [
+          { date: "4주전", score: 45 },
+          { date: "3주전", score: 52 },
+          { date: "2주전", score: 69 },
+          { date: "1주전", score: 81 },
+          { date: "현재", score: 91 }
+        ],
+        contentTrigger: {
+          primaryTarget: "2030 출퇴근 오너 & 세컨카 수요층",
+          hookTitle: "보조금 영끌하면 2,700만 원? 보급형 전기차 실구매가 총정리",
+          format: "틱톡/스레드 텍스트 카드 & 지자체 보조금 조회",
+          script: "[후킹] 아반떼 가격으로 살 수 있는 최신 전기차 리스트 공개합니다.
+[본문] 국고보조금 + 지자체 보조금 반영 시 실구매가 2천만 원대 진입 모델과 월 충전비 체감 수준을 정리했습니다.
+[CTA] 우리 동네 남은 전기차 보조금 겟차에서 확인"
+        }
+      },
+      {
+        id: "design-retro-boxy",
+        ticker: "DSN-BOX",
+        category: "디자인/용도",
+        title: "정통 각진(Boxy) 디자인 & 차박·레저",
+        volume: 210,
+        changeRate: 14.5,
+        topSources: ["인스타그램", "틱톡", "유튜브"],
+        ageDistribution: [
+          { ageGroup: "20대", percentage: 24, keyInsight: "개성 있는 외관 디자인 및 캠핑 감성" },
+          { ageGroup: "30대", percentage: 39, keyInsight: "주말 캠핑·차박 적재 공간 및 루프랙 활용" },
+          { ageGroup: "40대", percentage: 26, keyInsight: "패밀리 아웃도어 레저 활동" },
+          { ageGroup: "50대", percentage: 8, keyInsight: "시야 확보 및 실내 개방감 선호" },
+          { ageGroup: "60대+", percentage: 3, keyInsight: "승하차 편의성 언급" }
+        ],
+        trendHistory: [
+          { date: "4주전", score: 70 },
+          { date: "3주전", score: 72 },
+          { date: "2주전", score: 75 },
+          { date: "1주전", score: 79 },
+          { date: "현재", score: 83 }
+        ],
+        contentTrigger: {
+          primaryTarget: "2030 라이프스타일 & 캠핑족",
+          hookTitle: "트렁크 평탄화 필요 없는 최신 각진 SUV TOP 3 실측 비교",
+          format: "인스타그램 캐러셀(카드뉴스)",
+          script: "[후킹] 요즘 캠핑족들이 유선형 SUV 대신 각진 디자인만 찾는 이유!
+[본문] 2열 폴딩 시 실내 높이와 적재 용량, 실제 차박 매트 세팅 비교 데이터를 확인하세요.
+[CTA] 캠핑 인기 SUV 즉시출고 재고 확인하기"
+        }
+      },
+      {
+        id: "ice-sedan-down",
+        ticker: "ICE-SED",
+        category: "차량유형/스펙",
+        title: "2.0 자연흡기 가솔린 중형 세단",
+        volume: 170,
+        changeRate: -11.4,
+        topSources: ["보배드림", "네이버 블로그"],
+        ageDistribution: [
+          { ageGroup: "20대", percentage: 12, keyInsight: "중고차 가성비 매물로만 일부 유입" },
+          { ageGroup: "30대", percentage: 19, keyInsight: "SUV 및 하이브리드로 수요 이탈" },
+          { ageGroup: "40대", percentage: 27, keyInsight: "법인·업무용 렌트 수요 유지" },
+          { ageGroup: "50대", percentage: 28, keyInsight: "정숙한 세단 승차감 및 검증된 내구성 선호" },
+          { ageGroup: "60대+", percentage: 14, keyInsight: "복잡한 전자장비보다 익숙한 조작계 선호" }
+        ],
+        trendHistory: [
+          { date: "4주전", score: 78 },
+          { date: "3주전", score: 74 },
+          { date: "2주전", score: 70 },
+          { date: "1주전", score: 65 },
+          { date: "현재", score: 59 }
+        ],
+        contentTrigger: {
+          primaryTarget: "4050 실속파 운전자",
+          hookTitle: "하이브리드 출고 대기 지쳤다면? 지금 즉시 출고+할인폭 가장 큰 가솔린 세단",
+          format: "네이버 블로그 SEO 아티클 & 즉시출고 재고 리스트",
+          script: "[후킹] 남들 다 하이브리드 살 때, 역으로 가솔린 세단이 가장 저렴한 타이밍입니다.
+[본문] 제조사 재고 할인과 딜러 비공식 프로모션, 오토캐시백까지 더한 실구매 최저가 리스트를 공개합니다.
+[CTA] 이달의 최대 할인 세단 견적서 받아보기"
+        }
+      },
+      {
+        id: "short-rent-sub",
+        ticker: "SUB-CAR",
+        category: "금융/구매방식",
+        title: "단기렌트·월단위 차량 구독 서비스",
+        volume: 145,
+        changeRate: 8.9,
+        topSources: ["틱톡", "스레드", "인스타그램"],
+        ageDistribution: [
+          { ageGroup: "20대", percentage: 44, keyInsight: "주말 데이트·여행용 단기 이용 급증" },
+          { ageGroup: "30대", percentage: 35, keyInsight: "신차 구매 전 1개월 시승 목적 활용" },
+          { ageGroup: "40대", percentage: 14, keyInsight: "출장 및 임시 대차 수요" },
+          { ageGroup: "50대", percentage: 5, keyInsight: "자녀 방문 시 단기 이용" },
+          { ageGroup: "60대+", percentage: 2, keyInsight: "이용률 낮음" }
+        ],
+        trendHistory: [
+          { date: "4주전", score: 58 },
+          { date: "3주전", score: 60 },
+          { date: "2주전", score: 63 },
+          { date: "1주전", score: 66 },
+          { date: "현재", score: 71 }
+        ],
+        contentTrigger: {
+          primaryTarget: "2030 무카(Car-free) 라이프스타일 층",
+          hookTitle: "차 사기 전 딱 한 달만 타보자! 구매 전환 시 구독료 페이백 받는 꿀팁",
+          format: "틱톡 숏폼 & 스레드 바이럴 포스트",
+          script: "[후킹] 30분 시승으로 4천만 원짜리 차 결정하기 불안하셨죠?
+[본문] 출퇴근부터 주말 고속도로 주행까지 한 달 타보고 결정하는 스마트한 신차 구매 루트를 소개합니다.
+[CTA] 겟차 제휴 시승·구독 프로모션 보기"
+        }
+      }
+    ];
 
-    <p>
-      Sticking strictly to market orders guarantees speed, but paying unfavorable spreads eats away at user returns over time. On the flip side, sitting passively on limit orders risks missing target portfolio weights altogether.
-    </p>
+    const CATEGORIES = ["전체", "파워트레인/배기량", "금융/구매방식", "차량유형/스펙", "디자인/용도"];
+    let currentCategory = "전체";
+    let selectedSector = TREND_SECTORS[0];
+    let queueIds = [];
 
-    <div class="callout-box">
-      <span class="stat">Up to 2,000 Orders Per Second</span>
-      <p>PREFACE weighs live market conditions alongside individual account states in parallel—running pre-trade balance checks right before dispatch to prevent margin shortfalls or duplicate quantities.</p>
-    </div>
+    function renderTickers() {
+      const container = document.getElementById("tickerGrid");
+      container.innerHTML = MARKET_TICKERS.map(t => `
+        <div class="ticker-card">
+          <span class="ticker-label">${t.label}</span>
+          <div class="ticker-val-group">
+            <span class="ticker-val">${t.value}</span>
+            <span class="ticker-delta ${t.isPos ? 'pos' : 'neg'}">${t.delta}</span>
+          </div>
+        </div>
+      `).join("");
+    }
 
-    <p>
-      Picture a human trader trying to run this manually. Working through orders one by one leaves zero room to react to fast-moving prices. Throwing more headcount at the problem to work in parallel would only inflate operating costs—and client fees—while inviting human error. At a scale of hundreds of thousands of accounts, real-time filtering and multi-condition execution simply aren't feasible without an engine like PREFACE.
-    </p>
+    function renderTabs() {
+      const container = document.getElementById("filterTabs");
+      container.innerHTML = CATEGORIES.map(cat => `
+        <button class="tab-btn ${currentCategory === cat ? 'active' : ''}" onclick="setCategory('${cat}')">
+          ${cat}
+        </button>
+      `).join("");
+    }
 
-    <h2>Why Stress-Testing Comes First</h2>
-    <p>
-      Every order placed on fint routes through partner brokerages. To turn ISAAC’s target portfolio into actual holdings, PREFACE translates trade instructions into specific API calls tailored to each brokerage’s order protocol and exchange rules.
-    </p>
-    <p>
-      Trouble starts whenever either fint or a partner brokerage ships a system update. If a protocol change isn't synced properly, orders can bounce or go through with wrong prices and share counts. Fixing an off-target portfolio afterward takes unplanned rebalancing time—and directly hurts client performance.
-    </p>
-    <p>
+    function setCategory(cat) {
+      currentCategory = cat;
+      renderTabs();
+      renderHeatmap();
+    }
+
+    function getTileClass(rate) {
+      if (rate >= 25) return "tile-hot";
+      if (rate >= 10) return "tile-up";
+      if (rate > 0) return "tile-mild";
+      return "tile-down";
+    }
+
+    function renderHeatmap() {
+      const container = document.getElementById("heatmapGrid");
+      const list = currentCategory === "전체"
+        ? TREND_SECTORS
+        : TREND_SECTORS.filter(s => s.category === currentCategory);
+
+      container.innerHTML = list.map(sector => {
+        const topAge = [...sector.ageDistribution].sort((a, b) => b.percentage - a.percentage)[0];
+        const isSelected = selectedSector.id === sector.id;
+        return `
+          <div class="tile ${getTileClass(sector.changeRate)} ${isSelected ? 'selected' : ''}" onclick="selectSector('${sector.id}')">
+            <div class="tile-top">
+              <span>${sector.ticker} · ${sector.category}</span>
+              <span class="tile-rate">${sector.changeRate > 0 ? '+' : ''}${sector.changeRate}%</span>
+            </div>
+            <div class="tile-title">${sector.title}</div>
+            <div class="tile-bottom">
+              <span>버즈량 ${sector.volume}K</span>
+              <span>핵심: <strong>${topAge.ageGroup} (${topAge.percentage}%)</strong></span>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function selectSector(id) {
+      selectedSector = TREND_SECTORS.find(s => s.id === id);
+      renderHeatmap();
+      renderDetail();
+    }
+
+    function renderDetail() {
+      const container = document.getElementById("detailPanel");
+      const maxPct = Math.max(...selectedSector.ageDistribution.map(a => a.percentage));
+      const isQueued = queueIds.includes(selectedSector.id);
+
+      const ageHtml = selectedSector.ageDistribution.map(age => {
+        const isTop = age.percentage === maxPct;
+        return `
+          <div class="age-row">
+            <div class="age-label-row">
+              <div>
+                <span class="age-group-name" style="color:${isTop ? '#818CF8' : '#E2E8F0'}">${age.ageGroup}</span>
+                <span class="age-insight">${age.keyInsight}</span>
+              </div>
+              <span class="age-pct" style="color:${isTop ? '#818CF8' : '#E2E8F0'}">${age.percentage}%</span>
+            </div>
+            <div class="bar-bg">
+              <div class="bar-fill ${isTop ? 'top' : ''}" style="width:${age.percentage}%"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const chartHtml = selectedSector.trendHistory.map((pt, idx) => {
+        const isLast = idx === selectedSector.trendHistory.length - 1;
+        return `
+          <div class="chart-col">
+            <span class="chart-score">${pt.score}</span>
+            <div class="chart-bar ${isLast ? 'latest' : ''}" style="height:${pt.score}%"></div>
+            <span class="chart-date">${pt.date}</span>
+          </div>
+        `;
+      }).join("");
+
+      container.innerHTML = `
+        <div class="detail-header">
+          <div>
+            <div class="detail-meta">${selectedSector.ticker} · ${selectedSector.category}</div>
+            <div class="detail-title">${selectedSector.title}</div>
+            <div class="tags">
+              ${selectedSector.topSources.map(src => `<span class="tag">#${src}</span>`).join("")}
+            </div>
+          </div>
+          <div class="detail-rate-box">
+            <div class="detail-rate-label">전주 대비</div>
+            <div class="detail-rate-val ${selectedSector.changeRate >= 0 ? 'pos' : 'neg'}">
+              ${selectedSector.changeRate >= 0 ? '+' : ''}${selectedSector.changeRate}%
+            </div>
+          </div>
+        </div>
+
+        <div class="sub-section">
+          <div class="sub-header">
+            <span>👥 연령대별 오디언스 분포 & 구매 동기</span>
+            <span style="font-size:11px; color:#94A3B8;">합계 100%</span>
+          </div>
+          ${ageHtml}
+        </div>
+
+        <div class="sub-section">
+          <div class="sub-header">
+            <span>📈 5주간 트렌드 모멘텀 추이 (높낮이 지표)</span>
+          </div>
+          <div class="chart-box">${chartHtml}</div>
+        </div>
+
+        <div class="trigger-box">
+          <div class="trigger-target">✨ AI 콘텐츠 트리거 · 타깃: ${selectedSector.contentTrigger.primaryTarget}</div>
+          <div class="trigger-hook">“${selectedSector.contentTrigger.hookTitle}”</div>
+          <div class="trigger-format">추천 포맷: ${selectedSector.contentTrigger.format}</div>
+        </div>
+
+        <button class="add-btn ${isQueued ? 'added' : ''}" onclick="toggleQueue('${selectedSector.id}')">
+          ${isQueued ? '✅ 콘텐츠 제작 큐에 담김 (우측 상단 제작 큐 확인)' : '➕ 이 키워드로 콘텐츠 제작 큐에 담기'}
+        </button>
+      `;
+    }
+
+    function toggleQueue(id) {
+      if (queueIds.includes(id)) {
+        queueIds = queueIds.filter(q => q !== id);
+      } else {
+        queueIds.push(id);
+      }
+      document.getElementById("queueCount").textContent = queueIds.length;
+      renderDetail();
+      renderQueueList();
+    }
+
+    function openDrawer() {
+      renderQueueList();
+      document.getElementById("drawerOverlay").classList.add("open");
+    }
+
+    function closeDrawer() {
+      document.getElementById("drawerOverlay").classList.remove("open");
+    }
+
+    function copyScript(id) {
+      const item = TREND_SECTORS.find(s => s.id === id);
+      const text = `[타깃] ${item.contentTrigger.primaryTarget}
+[제목] ${item.contentTrigger.hookTitle}
+[포맷] ${item.contentTrigger.format}
+
+${item.contentTrigger.script}`;
+      navigator.clipboard.writeText(text);
+      alert("AI 콘텐츠 기획안 및 대본이 클립보드에 복사되었습니다!");
+    }
+
+    function renderQueueList() {
+      const container = document.getElementById("queueList");
+      if (queueIds.length === 0) {
+        container.innerHTML = `<p style="color:#94A3B8; font-size:13px; text-align:center; padding:40px 0;">아직 제작 큐에 담긴 키워드가 없습니다.<br>대시보드에서 원하는 트렌드 키워드를 담아보세요.</p>`;
+        return;
+      }
+      container.innerHTML = queueIds.map(id => {
+        const item = TREND_SECTORS.find(s => s.id === id);
+        return `
+          <div class="queue-item">
+            <div style="font-size:11px; color:#818CF8; font-weight:700;">타깃: ${item.contentTrigger.primaryTarget}</div>
+            <div class="queue-item-title">${item.contentTrigger.hookTitle}</div>
+            <div style="font-size:11px; color:#94A3B8;">포맷: ${item.contentTrigger.format}</div>
+            <div class="queue-script">${item.contentTrigger.script}</div>
+            <div>
+              <button class="copy-btn" onclick="copyScript('${item.id}')">📋 대본 복사하기</button>
+              <button class="del-btn" onclick="toggleQueue('${item.id}')">삭제</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // 초기화
+    renderTickers();
+    renderTabs();
+    renderHeatmap();
+    renderDetail();
+  </script>
+</body>
+</html>
